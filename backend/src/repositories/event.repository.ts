@@ -8,8 +8,12 @@ import {
     EventFilters
 } from "../models/event.model";
 
+import { AppError } from "../utils/app-error";
+
 export class EventRepository {
-    constructor(private readonly db: Database.Database) {}
+    constructor(
+        private readonly db: Database.Database
+    ) {}
 
     private readonly selectFields = `
         id,
@@ -25,17 +29,22 @@ export class EventRepository {
     `;
 
     create(input: CreateEventInput): Event {
-        const id = randomUUID();
         const now = new Date().toISOString();
 
         const event: Event = {
-            id,
-            ...input,
+            id: randomUUID(),
+            code: input.code,
+            name: input.name,
+            venue: input.venue,
+            category: input.category,
+            startsAt: input.startsAt,
+            price: input.price,
+            availableSeats: input.availableSeats,
             createdAt: now,
             updatedAt: now
         };
 
-        const stmt = this.db.prepare(`
+        this.db.prepare(`
             INSERT INTO events (
                 id,
                 code,
@@ -60,31 +69,25 @@ export class EventRepository {
                 @createdAt,
                 @updatedAt
             )
-        `);
-
-        stmt.run(event);
+        `).run(event);
 
         return event;
     }
 
     findById(id: string): Event | undefined {
-        const stmt = this.db.prepare(`
+        return this.db.prepare(`
             SELECT ${this.selectFields}
             FROM events
             WHERE id = ?
-        `);
-
-        return stmt.get(id) as Event | undefined;
+        `).get(id) as Event | undefined;
     }
 
     findByCode(code: string): Event | undefined {
-        const stmt = this.db.prepare(`
+        return this.db.prepare(`
             SELECT ${this.selectFields}
             FROM events
             WHERE code = ?
-        `);
-
-        return stmt.get(code) as Event | undefined;
+        `).get(code) as Event | undefined;
     }
 
     search(filters: EventFilters): Event[] {
@@ -108,10 +111,7 @@ export class EventRepository {
         }
 
         if (filters.category !== undefined) {
-            conditions.push(
-                "category = ? COLLATE NOCASE"
-            );
-
+            conditions.push("category = ? COLLATE NOCASE");
             params.push(filters.category);
         }
 
@@ -165,9 +165,10 @@ export class EventRepository {
             price: "price"
         } as const;
 
-        for (const key of Object.keys(columns) as
-            Array<keyof UpdateEventInput>) {
-
+        for (
+            const key of Object.keys(columns) as
+            Array<keyof UpdateEventInput>
+        ) {
             const value = input[key];
 
             if (value !== undefined) {
@@ -184,13 +185,11 @@ export class EventRepository {
         params.push(new Date().toISOString());
         params.push(id);
 
-        const stmt = this.db.prepare(`
+        const result = this.db.prepare(`
             UPDATE events
             SET ${fields.join(", ")}
             WHERE id = ?
-        `);
-
-        const result = stmt.run(...params);
+        `).run(...params);
 
         if (result.changes === 0) {
             return undefined;
@@ -200,43 +199,85 @@ export class EventRepository {
     }
 
     delete(id: string): boolean {
-        const stmt = this.db.prepare(`
-            DELETE FROM events
-            WHERE id = ?
-        `);
+        const transaction = this.db.transaction(() => {
+            const booking = this.db.prepare(`
+                SELECT id
+                FROM bookings
+                WHERE event_id = ?
+                LIMIT 1
+            `).get(id);
 
-        const result = stmt.run(id);
+            if (booking) {
+                throw new AppError(
+                    409,
+                    "Cannot delete an event with booking history"
+                );
+            }
 
-        return result.changes > 0;
+            const result = this.db.prepare(`
+                DELETE FROM events
+                WHERE id = ?
+            `).run(id);
+
+            return result.changes === 1;
+        });
+
+        return transaction.immediate();
     }
 
     addSeats(
         id: string,
         count: number
     ): Event | undefined {
-        const stmt = this.db.prepare(`
-            UPDATE events
-            SET available_seats = available_seats + ?,
-                updated_at = ?
-            WHERE id = ?
-            AND typeof(?) = 'integer'
-            AND ? > 0
-            AND available_seats <= 9007199254740991 - ?
-        `);
-
-        const result = stmt.run(
-            count,
-            new Date().toISOString(),
-            id,
-            count,
-            count,
-            count
-        );
-
-        if (result.changes === 0) {
+        if (
+            !Number.isSafeInteger(count) ||
+            count < 1
+        ) {
             return undefined;
         }
 
-        return this.findById(id);
+        const transaction = this.db.transaction(() => {
+            const event = this.findById(id);
+
+            if (!event) {
+                return undefined;
+            }
+
+            const result = this.db.prepare(`
+                SELECT COALESCE(SUM(ticket_count), 0)
+                    AS bookedSeats
+                FROM bookings
+                WHERE event_id = ?
+                AND status = 'CONFIRMED'
+            `).get(id) as { bookedSeats: number };
+
+            const maximumAdditionalSeats =
+                Number.MAX_SAFE_INTEGER -
+                event.availableSeats -
+                result.bookedSeats;
+
+            if (count > maximumAdditionalSeats) {
+                return undefined;
+            }
+
+            const updated = this.db.prepare(`
+                UPDATE events
+                SET available_seats = available_seats + ?,
+                    updated_at = ?
+                WHERE id = ?
+            `).run(
+                count,
+                new Date().toISOString(),
+                id
+            );
+
+            if (updated.changes !== 1) {
+                return undefined;
+            }
+
+            return this.findById(id);
+        });
+
+        return transaction.immediate();
     }
 }

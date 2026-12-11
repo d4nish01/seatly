@@ -1,6 +1,13 @@
-import { Router, Request, Response, NextFunction } from "express";
+import {
+    Router,
+    Request,
+    Response,
+    NextFunction
+} from "express";
 
 import { EventService } from "../services/event.service";
+import { UserRepository } from "../repositories/user.repository";
+
 import {
     authenticate,
     requireAdmin
@@ -22,25 +29,34 @@ function parsePrice(
         );
     }
 
-    const number = Number(value);
+    const price = Number(value);
 
-    if (!Number.isSafeInteger(number)) {
-        throw new AppError(400, `${field} is out of range`);
+    if (!Number.isSafeInteger(price)) {
+        throw new AppError(
+            400,
+            `${field} is out of range`
+        );
     }
 
-    return number;
+    return price;
 }
 
 export function createEventRouter(
     service: EventService,
-    jwtSecret: string
+    jwtSecret: string,
+    users: UserRepository
 ): Router {
     const router = Router();
-    const auth = authenticate(jwtSecret);
+
+    const auth = authenticate(jwtSecret, users);
 
     router.get(
         "/",
-        (req: Request, res: Response, next: NextFunction) => {
+        (
+            req: Request,
+            res: Response,
+            next: NextFunction
+        ) => {
             try {
                 const filters: Record<string, unknown> = {};
 
@@ -83,11 +99,15 @@ export function createEventRouter(
 
     router.get(
         "/:id",
-        (req: Request, res: Response, next: NextFunction) => {
+        (
+            req: Request,
+            res: Response,
+            next: NextFunction
+        ) => {
             try {
-                const event = service.getById(req.params.id);
-
-                res.status(200).json(event);
+                res.status(200).json(
+                    service.getById(req.params.id)
+                );
             } catch (error) {
                 next(error);
             }
@@ -98,11 +118,15 @@ export function createEventRouter(
         "/",
         auth,
         requireAdmin,
-        (req: Request, res: Response, next: NextFunction) => {
+        (
+            req: Request,
+            res: Response,
+            next: NextFunction
+        ) => {
             try {
-                const event = service.create(req.body);
-
-                res.status(201).json(event);
+                res.status(201).json(
+                    service.create(req.body)
+                );
             } catch (error) {
                 next(error);
             }
@@ -113,14 +137,15 @@ export function createEventRouter(
         "/:id",
         auth,
         requireAdmin,
-        (req: Request, res: Response, next: NextFunction) => {
+        (
+            req: Request,
+            res: Response,
+            next: NextFunction
+        ) => {
             try {
-                const event = service.update(
-                    req.params.id,
-                    req.body
+                res.status(200).json(
+                    service.update(req.params.id, req.body)
                 );
-
-                res.status(200).json(event);
             } catch (error) {
                 next(error);
             }
@@ -131,7 +156,11 @@ export function createEventRouter(
         "/:id",
         auth,
         requireAdmin,
-        (req: Request, res: Response, next: NextFunction) => {
+        (
+            req: Request,
+            res: Response,
+            next: NextFunction
+        ) => {
             try {
                 service.delete(req.params.id);
 
@@ -146,7 +175,11 @@ export function createEventRouter(
         "/:id/seats",
         auth,
         requireAdmin,
-        (req: Request, res: Response, next: NextFunction) => {
+        (
+            req: Request,
+            res: Response,
+            next: NextFunction
+        ) => {
             try {
                 const event = service.addSeats(
                     req.params.id,
