@@ -90,6 +90,23 @@ describe("Booking API", () => {
         return events.findById(eventId)!.availableSeats;
     }
 
+    it("books at the required event path and lists only my bookings", async () => {
+        const auth = `Bearer ${userToken}`;
+        const route = `/api/events/${eventId}/book`;
+        expect((await request(app).post(route).send({ tickets: 1 })).status).toBe(401);
+        const invalid = await request(app).post(route).set("Authorization", auth).send({ tickets: 1.5 });
+        expect(invalid.status).toBe(400);
+        expect(seats()).toBe(10);
+        const created = await request(app).post(route).set("Authorization", auth).send({ tickets: 2 });
+        expect(created.status).toBe(201);
+        expect(seats()).toBe(8);
+        const mine = await request(app).get("/api/bookings/me").set("Authorization", auth);
+        expect(mine.body).toHaveLength(1);
+        expect(mine.body[0].id).toBe(created.body.id);
+        const other = await request(app).get("/api/bookings/me").set("Authorization", `Bearer ${otherToken}`);
+        expect(other.body).toEqual([]);
+    });
+
     it("creates a booking with HTTP 201", async () => {
         const res = await book();
 

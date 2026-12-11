@@ -86,6 +86,14 @@ describe("Event API", () => {
         expect(res.status).toBe(401);
     });
 
+    it("only lists upcoming events at the catalogue endpoint", async () => {
+        await createEvent();
+        await createEvent({ ...event, code: "PAST100", startsAt: "2000-06-15T10:00:00.000Z" });
+        const result = await request(app).get("/api/events").set("Authorization", auth(userToken));
+        expect(result.status).toBe(200);
+        expect(result.body.map((entry: { code: string }) => entry.code)).toEqual(["TECH101"]);
+    });
+
     it("creates an event as admin", async () => {
         const created = await createEvent();
         expect(created.code).toBe("TECH101");
