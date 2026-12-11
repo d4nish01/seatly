@@ -179,8 +179,8 @@ Vite forwards requests beginning with `/api` to the backend running on port 3000
 | PUT | `/api/events/:id` | Admin |
 | DELETE | `/api/events/:id` | Admin |
 | POST | `/api/events/:id/add-seats` | Admin |
-| POST | `/api/bookings` | Authenticated |
-| GET | `/api/bookings` | Authenticated |
+| POST | `/api/events/:id/book` | Authenticated |
+| GET | `/api/bookings/me` | Authenticated |
 | POST | `/api/bookings/:id/cancel` | Booking owner |
 
 Protected endpoints require an Authorization header containing a Bearer JWT.
@@ -203,8 +203,7 @@ Multiple filters can be combined. Date and price ranges are inclusive.
 
 ```json
 {
-  "eventId": "event-id",
-  "ticketCount": 3
+  "tickets": 3
 }
 ```
 
@@ -359,17 +358,23 @@ git commit \
 
 The hook checks for the required trailer before accepting a local commit.
 
+## Screenshots
+
+| Event catalogue | Booking dialog |
+| --- | --- |
+| ![Event catalogue](docs/screenshots/events.png) | ![Booking dialog](docs/screenshots/booking.png) |
+| **My bookings** | **Admin dashboard** |
+| ![My bookings](docs/screenshots/my-bookings.png) | ![Admin dashboard](docs/screenshots/admin.png) |
+
+[Mobile sign-in](docs/screenshots/mobile.png)
+
 ## My AI Usage
 
-I used ChatGPT as an AI-assisted development tool while working on this project.
+ChatGPT generated the initial test plan, tests, implementation and documentation. The four numbered prompts cover the domain and business rules, backend and booking logic, frontend, and correction of the event API. The [original shared ChatGPT conversation](https://chatgpt.com/share/6b1bbb3e-c5e8-83ee-964c-ba49664ca6a1?ogimg=plain) is the source; `prompts/chatgpt-session-full.md` contains the supplied Markdown copy, kept unchanged in this repository.
 
-ChatGPT was used to help break down the requirements, create the test plan, generate initial test cases, structure the backend architecture and draft implementation code for the backend and frontend.
+Instinct, a separate AI assistant, assembled the supplied source files, ran the tests and builds, checked the UI in Chrome, and added two contract tests and the resulting API fixes. [fixes.md](fixes.md) records those changes. The ChatGPT conversation is the record of the ChatGPT work, not of this separate assembly and verification. A complete Instinct transcript is not included. Both assistants are credited in the commits. This does not claim that the candidate independently authored or tested the code.
 
-It also assisted with SQLite transaction design, JWT authentication, input validation, error handling, API alignment and documentation.
-
-AI-generated code and suggestions form a substantial part of the initial implementation. They require review and local testing before submission. In particular, the booking and cancellation transactions, authentication rules and API compatibility must be verified against the project requirements.
-
-ChatGPT's contributions are acknowledged using the required co-author trailer in Git commits.
+The generated app and its tests initially agreed with each other but missed two booking routes from the brief and returned past events in the upcoming catalogue. Comparing the application with the original requirements and adding failing tests caught those gaps.
 
 ## Known Limitations
 
@@ -384,4 +389,4 @@ ChatGPT's contributions are acknowledged using the required co-author trailer in
 
 ## Verification
 
-The backend and frontend source code and test cases have been prepared. Local test execution, TypeScript compilation and manual acceptance testing must be completed before submission.
+Both builds passed, along with 211 backend tests and 20 frontend tests. See the [local test report](docs/test-report.md) for coverage, browser checks and reproduction steps. CI configuration is included; remote CI and deployment have not been verified.

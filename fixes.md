@@ -1,0 +1,7 @@
+# Changes after ChatGPT generation
+
+- Assembled the file blocks in prompt order. Where a later answer replaced a file, the newest complete block wins. Applied the two seat-addition test updates described in Prompt 4 to `booking.routes.test.ts` and `security.test.ts` (`/add-seats` and `{ seats }`). No assertions were removed or skipped.
+- Added two failing tests against the assessment PDF. The assembled source used `POST /api/bookings` with `eventId` and `ticketCount` and `GET /api/bookings`. The assessment specifies `POST /api/events/:id/book` with `{ "tickets": 2 }` and `GET /api/bookings/me`. Added those routes and updated the frontend client to use them. The existing routes remain as aliases; the booking service itself was unchanged.
+- Updated `GET /api/events` to list upcoming events only. The search route still accepts explicit date ranges and can find historical events. Both reads require authentication.
+- Added dependency lockfiles, GitHub Actions configuration, the test report and real browser screenshots. Updated the README's API reference, verification and AI-use disclosure.
+- The first supplied event-only implementation ran 90 tests, with 3 failures around adding seats. Prompt 2's supplied repository replacement resolved them; no change was retroactively inserted into the earlier commits. The last two contract tests failed against the assembled app before the compatibility changes, then passed.
