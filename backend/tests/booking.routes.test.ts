@@ -306,9 +306,9 @@ describe("Booking API", () => {
         const booking = await book(userToken, 3);
 
         const added = await request(app)
-            .post(`/api/events/${eventId}/seats`)
+            .post(`/api/events/${eventId}/add-seats`)
             .set("Authorization", `Bearer ${adminToken}`)
-            .send({ count: 5 });
+            .send({ seats: 5 });
 
         expect(added.status).toBe(200);
         expect(added.body.availableSeats).toBe(12);

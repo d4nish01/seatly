@@ -164,9 +164,9 @@ describe("Security and inventory regression tests", () => {
         expect(booked.status).toBe(201);
 
         const added = await request(app)
-            .post(`/api/events/${created.id}/seats`)
+            .post(`/api/events/${created.id}/add-seats`)
             .set("Authorization", `Bearer ${adminToken}`)
-            .send({ count: 1 });
+            .send({ seats: 1 });
 
         expect(added.status).toBe(400);
 
