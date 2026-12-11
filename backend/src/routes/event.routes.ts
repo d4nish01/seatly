@@ -7,22 +7,14 @@ import {
 
 import { EventService } from "../services/event.service";
 import { UserRepository } from "../repositories/user.repository";
-
 import {
     authenticate,
     requireAdmin
 } from "../middleware/auth.middleware";
-
 import { AppError } from "../utils/app-error";
 
-function parsePrice(
-    value: unknown,
-    field: string
-): number {
-    if (
-        typeof value !== "string" ||
-        !/^\d+$/.test(value)
-    ) {
+function parsePrice(value: unknown, field: string): number {
+    if (typeof value !== "string" || !/^\d+$/.test(value)) {
         throw new AppError(
             400,
             `${field} must be a non-negative whole number`
@@ -32,10 +24,7 @@ function parsePrice(
     const price = Number(value);
 
     if (!Number.isSafeInteger(price)) {
-        throw new AppError(
-            400,
-            `${field} is out of range`
-        );
+        throw new AppError(400, `${field} is out of range`);
     }
 
     return price;
@@ -48,142 +37,99 @@ export function createEventRouter(
 ): Router {
     const router = Router();
 
-    const auth = authenticate(jwtSecret, users);
+    router.use(authenticate(jwtSecret, users));
 
-    router.get(
-        "/",
-        (
-            req: Request,
-            res: Response,
-            next: NextFunction
-        ) => {
-            try {
-                const filters: Record<string, unknown> = {};
-
-                const textFields = [
-                    "name",
-                    "venue",
-                    "category",
-                    "dateFrom",
-                    "dateTo"
-                ];
-
-                for (const field of textFields) {
-                    if (req.query[field] !== undefined) {
-                        filters[field] = req.query[field];
-                    }
-                }
-
-                if (req.query.minPrice !== undefined) {
-                    filters.minPrice = parsePrice(
-                        req.query.minPrice,
-                        "minPrice"
-                    );
-                }
-
-                if (req.query.maxPrice !== undefined) {
-                    filters.maxPrice = parsePrice(
-                        req.query.maxPrice,
-                        "maxPrice"
-                    );
-                }
-
-                const events = service.search(filters);
-
-                res.status(200).json(events);
-            } catch (error) {
-                next(error);
-            }
+    router.get("/", (req, res, next) => {
+        try {
+            res.status(200).json(service.search({}));
+        } catch (error) {
+            next(error);
         }
-    );
+    });
 
-    router.get(
-        "/:id",
-        (
-            req: Request,
-            res: Response,
-            next: NextFunction
-        ) => {
-            try {
-                res.status(200).json(
-                    service.getById(req.params.id)
+    router.get("/search", (req, res, next) => {
+        try {
+            const filters: Record<string, unknown> = {};
+
+            const fields = [
+                "name",
+                "venue",
+                "category",
+                "dateFrom",
+                "dateTo"
+            ];
+
+            for (const field of fields) {
+                if (req.query[field] !== undefined) {
+                    filters[field] = req.query[field];
+                }
+            }
+
+            if (req.query.minPrice !== undefined) {
+                filters.minPrice = parsePrice(
+                    req.query.minPrice,
+                    "minPrice"
                 );
-            } catch (error) {
-                next(error);
             }
+
+            if (req.query.maxPrice !== undefined) {
+                filters.maxPrice = parsePrice(
+                    req.query.maxPrice,
+                    "maxPrice"
+                );
+            }
+
+            res.status(200).json(service.search(filters));
+        } catch (error) {
+            next(error);
         }
-    );
+    });
+
+    router.get("/:id", (req, res, next) => {
+        try {
+            res.status(200).json(
+                service.getById(req.params.id)
+            );
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.post("/", requireAdmin, (req, res, next) => {
+        try {
+            res.status(201).json(service.create(req.body));
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.put("/:id", requireAdmin, (req, res, next) => {
+        try {
+            res.status(200).json(
+                service.update(req.params.id, req.body)
+            );
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.delete("/:id", requireAdmin, (req, res, next) => {
+        try {
+            service.delete(req.params.id);
+            res.status(204).send();
+        } catch (error) {
+            next(error);
+        }
+    });
 
     router.post(
-        "/",
-        auth,
+        "/:id/add-seats",
         requireAdmin,
-        (
-            req: Request,
-            res: Response,
-            next: NextFunction
-        ) => {
-            try {
-                res.status(201).json(
-                    service.create(req.body)
-                );
-            } catch (error) {
-                next(error);
-            }
-        }
-    );
-
-    router.patch(
-        "/:id",
-        auth,
-        requireAdmin,
-        (
-            req: Request,
-            res: Response,
-            next: NextFunction
-        ) => {
-            try {
-                res.status(200).json(
-                    service.update(req.params.id, req.body)
-                );
-            } catch (error) {
-                next(error);
-            }
-        }
-    );
-
-    router.delete(
-        "/:id",
-        auth,
-        requireAdmin,
-        (
-            req: Request,
-            res: Response,
-            next: NextFunction
-        ) => {
-            try {
-                service.delete(req.params.id);
-
-                res.status(204).send();
-            } catch (error) {
-                next(error);
-            }
-        }
-    );
-
-    router.post(
-        "/:id/seats",
-        auth,
-        requireAdmin,
-        (
-            req: Request,
-            res: Response,
-            next: NextFunction
-        ) => {
+        (req: Request, res: Response, next: NextFunction) => {
             try {
                 const event = service.addSeats(
                     req.params.id,
-                    req.body?.count
+                    req.body?.seats
                 );
 
                 res.status(200).json(event);
