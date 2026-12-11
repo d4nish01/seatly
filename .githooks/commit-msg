@@ -1,0 +1,10 @@
+#!/bin/sh
+
+trailer='Co-authored-by: ChatGPT <noreply@openai.com>'
+
+if ! git interpret-trailers --parse < "$1" | grep -Fxq "$trailer"; then
+    printf '\n%s\n' "Commit rejected."
+    printf '%s\n' "Required AI co-author trailer:"
+    printf '%s\n' "$trailer"
+    exit 1
+fi
