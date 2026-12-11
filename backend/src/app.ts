@@ -64,7 +64,8 @@ export function createApp(
         createEventRouter(
             eventService,
             jwtSecret,
-            users
+            users,
+            bookingService
         )
     );
 

@@ -5,6 +5,7 @@ import {
     NextFunction
 } from "express";
 
+import { BookingService } from "../services/booking.service";
 import { EventService } from "../services/event.service";
 import { UserRepository } from "../repositories/user.repository";
 import {
@@ -33,7 +34,8 @@ function parsePrice(value: unknown, field: string): number {
 export function createEventRouter(
     service: EventService,
     jwtSecret: string,
-    users: UserRepository
+    users: UserRepository,
+    bookingService: BookingService
 ): Router {
     const router = Router();
 
@@ -41,7 +43,7 @@ export function createEventRouter(
 
     router.get("/", (req, res, next) => {
         try {
-            res.status(200).json(service.search({}));
+            res.status(200).json(service.search({ dateFrom: new Date(Date.now() + 1).toISOString() }));
         } catch (error) {
             next(error);
         }
@@ -117,6 +119,18 @@ export function createEventRouter(
         try {
             service.delete(req.params.id);
             res.status(204).send();
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.post("/:id/book", (req, res, next) => {
+        try {
+            if (!req.user) throw new AppError(401, "Authentication required");
+            res.status(201).json(bookingService.create(req.user.id, {
+                eventId: req.params.id,
+                ticketCount: req.body?.tickets
+            }));
         } catch (error) {
             next(error);
         }

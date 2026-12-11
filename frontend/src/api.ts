@@ -195,17 +195,16 @@ export const api = {
     },
 
     book(token: string, eventId: string, ticketCount: number) {
-        return apiRequest<Booking>("/bookings", {
+        return apiRequest<Booking>(`/events/${encodeURIComponent(eventId)}/book`, {
             method: "POST",
             body: JSON.stringify({
-                eventId,
-                ticketCount
+                tickets: ticketCount
             })
         }, token);
     },
 
     listBookings(token: string) {
-        return apiRequest<Booking[]>("/bookings", {}, token);
+        return apiRequest<Booking[]>("/bookings/me", {}, token);
     },
 
     cancelBooking(token: string, bookingId: string) {

@@ -51,7 +51,7 @@ export function createBookingRouter(
     );
 
     router.get(
-        "/",
+        ["/me", "/"],
         (
             req: Request,
             res: Response,
